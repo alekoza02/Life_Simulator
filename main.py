@@ -6,6 +6,8 @@ import numpy as np
 
 from particles import Particles
 
+USE_GPU = True
+
 # --- DPI awareness (must happen before pygame creates the window) ---
 UI_SCALE = 1.0
 if sys.platform == "win32":
@@ -66,8 +68,8 @@ def draw_text(text, pos, color=(255, 255, 255)):
 def draw_timings(sim_ms, render_ms):
     line_h = px(20)
     y0 = WINDOW_HEIGHT - px(10) - 2 * line_h
-    draw_text(f"Simulation step: {sim_ms:7.2f} ms", (px(10), y0))
-    draw_text(f"Render step:     {render_ms:7.2f} ms", (px(10), y0 + line_h))
+    draw_text(f"Simulation step: {sim_ms:7.2f} us", (px(10), y0))
+    draw_text(f"Render step:     {render_ms:7.2f} us", (px(10), y0 + line_h))
 
 def draw_force_matrix():
     """Bottom-right. Row = faction that reacts, column = faction it reacts to."""
@@ -89,23 +91,22 @@ def draw_force_matrix():
             draw_text(f"{value:+.4f}", (x0 + px(20) + j * cell_w, y), color)
 
 # --- Main Loop ---
+MAX_FPS = 0
+SMOOTHING = 0.01  # exponential average so the numbers are readable
+
 running = True
 frame_count = 0
 elapsed = 0
-sim_ms = 0.0
-render_ms = 0.0
-SMOOTHING = 0.1  # exponential average so the numbers are readable
-counters = {
-    "fps_update" : 0
-}
+sim_us = 0.0
+render_us = 0.0
+fps = MAX_FPS
 
-def update_counters(dt):
-    for key in counters.keys():
-        counters[key] += dt
+if USE_GPU and particles.HAS_GPU_ENABLED:
+    particles.api.allocate_simulation_arrays(NUMBER_OF_PARTICLES, NUMBER_OF_FACTIONS)
+    particles.api.copy_initial_arrays(particles.positions, particles.speeds)
 
 while running:
-    dt = clock.tick(60)
-    update_counters(dt)
+    dt = clock.tick(MAX_FPS)
 
     # 1. Handle Events
     for event in pygame.event.get():
@@ -120,22 +121,26 @@ while running:
     frame_count += 1
 
     t0 = time.perf_counter()
-    particles.simulation_step(dt)
+    if USE_GPU:
+        particles.simulation_step_GPU(dt)
+    else:
+        particles.simulation_step(dt)
     t1 = time.perf_counter()
     draw_loop()
     t2 = time.perf_counter()
 
-    sim_ms += ((t1 - t0) * 1000 - sim_ms) * SMOOTHING
-    render_ms += ((t2 - t1) * 1000 - render_ms) * SMOOTHING
+    sim_us += ((t1 - t0) * 1e6 - sim_us) * SMOOTHING
+    render_us += ((t2 - t1) * 1e6 - render_us) * SMOOTHING
 
-    draw_timings(sim_ms, render_ms)
+    draw_timings(sim_us, render_us)
     draw_force_matrix()
 
     pygame.display.flip()
 
-    if counters["fps_update"] > 1000:
-        counters["fps_update"] -= 1000
-        pygame.display.set_caption(f"FPS: {clock.get_fps():.2f}")
+    fps += (clock.get_fps() - fps) * SMOOTHING
+    pygame.display.set_caption(f"FPS: {fps:.2f}")
         
 
 pygame.quit()
+if USE_GPU and particles.HAS_GPU_ENABLED:
+    particles.api.free_simulation_arrays()

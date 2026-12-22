@@ -2,22 +2,33 @@ import numpy as np
 from copy import deepcopy
 
 class Particles:
-    def __init__(self, n_particles, n_factions) -> None:
+    def __init__(self, n_particles, n_factions, use_gpu=True) -> None:
         self.n_particles = n_particles
         self.n_factions = n_factions
 
-        self.positions = np.random.rand(n_particles * 2).reshape(n_particles, 2)
+        self.positions = np.random.rand(n_particles * 2).reshape(n_particles, 2).astype(np.float32)
         self.factions = np.random.randint(0, n_factions, n_particles)
-        self.speeds = np.zeros((n_particles, 2))
+        self.speeds = np.zeros((n_particles, 2), dtype=np.float32)
 
         self.FLAG_render_info_update = True
         self.render_info = []
 
         self.generate_force_matrix(n_factions)
         self.MIN_RAD = 0.05 # 5%
-        self.MAX_RAD = 0.1 # 10%
+        self.MAX_RAD = 0.10 # 10%
         self.FUNDAMENTAL_REPULSION_FORCE = -0.01
-        
+
+        if use_gpu:
+            try:
+                from api_C_CUDA import PhysicsApi
+                self.api = PhysicsApi()
+                self.api.gpu_info()
+                self.HAS_GPU_ENABLED = True
+            except Exception as e:
+                print(f"ERROR LOADING GPU LIBRARY: {e}")
+                self.HAS_GPU_ENABLED = False
+
+            
     def generate_force_matrix(self, n_factions):
         self.FORCE_MATRIX = np.random.rand(n_factions * n_factions)
         self.FORCE_MATRIX *= 2
@@ -38,8 +49,11 @@ class Particles:
     def get_n_factions(self):
         return self.n_factions
 
-    def get_positions(self):
-        return self.positions
+    def get_positions(self, n_particles):
+        if self.HAS_GPU_ENABLED:
+            return self.api.get_positions_array(n_particles)
+        else:
+            return self.positions
 
     def get_factions(self): 
         return self.factions
@@ -62,7 +76,7 @@ class Particles:
 
             M = 6
             
-            pixel_positions = deepcopy(self.get_positions())
+            pixel_positions = deepcopy(self.get_positions(self.n_particles))
             pixel_positions[:, 0] *= w
             pixel_positions[:, 0] += 0
             pixel_positions[:, 1] *= (M - 1) * h / M
@@ -175,3 +189,8 @@ class Particles:
         self.speeds = new_speeds
         self.positions = new_positions
         self.FLAG_render_info_update = True
+
+    def simulation_step_GPU(self, dt_ms):
+        if self.HAS_GPU_ENABLED:
+            self.api.simulation_step(dt_ms)
+            self.FLAG_render_info_update = True

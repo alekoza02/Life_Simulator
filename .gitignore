@@ -1,1 +1,7 @@
 __pycache__
+
+.clangd
+
+*.dll
+*.lib
+*.exp
