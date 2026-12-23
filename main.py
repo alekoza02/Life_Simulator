@@ -6,8 +6,6 @@ import numpy as np
 
 from particles import Particles
 
-USE_GPU = True
-
 # --- DPI awareness (must happen before pygame creates the window) ---
 UI_SCALE = 1.0
 if sys.platform == "win32":
@@ -59,7 +57,7 @@ def draw_loop():
     screen.fill([40, 40, 40])
     for particle_render_info in system_render_info:
         color = FACTION_COLORS[particle_render_info[2]]
-        pygame.draw.circle(screen, center=particle_render_info[:2], color=color, radius=px(1.5))
+        pygame.draw.circle(screen, center=particle_render_info[:2], color=color, radius=px(0.5))
 
 
 def draw_text(text, pos, color=(255, 255, 255)):
@@ -101,9 +99,8 @@ sim_us = 0.0
 render_us = 0.0
 fps = MAX_FPS
 
-if USE_GPU and particles.HAS_GPU_ENABLED:
-    particles.api.allocate_simulation_arrays(NUMBER_OF_PARTICLES, NUMBER_OF_FACTIONS)
-    particles.api.copy_initial_arrays(particles.positions, particles.speeds)
+particles.api.allocate_simulation_arrays(NUMBER_OF_PARTICLES, NUMBER_OF_FACTIONS)
+particles.api.initalize_simulation_params(particles.positions, particles.speeds, particles.factions, particles.MAX_RAD, particles.MIN_RAD, particles.FUNDAMENTAL_REPULSION_FORCE, particles.FORCE_MATRIX)
 
 while running:
     dt = clock.tick(MAX_FPS)
@@ -116,15 +113,13 @@ while running:
             if event.key == pygame.K_ESCAPE:
                 running = False
             elif event.key == pygame.K_r:
-                particles.generate_force_matrix(particles.n_factions)
+                force_matrix = particles.generate_force_matrix(particles.n_factions)
+                particles.api.set_force_matrix(force_matrix)
 
     frame_count += 1
 
     t0 = time.perf_counter()
-    if USE_GPU:
-        particles.simulation_step_GPU(dt)
-    else:
-        particles.simulation_step(dt)
+    particles.simulation_step(int(1000/15))
     t1 = time.perf_counter()
     draw_loop()
     t2 = time.perf_counter()
@@ -142,5 +137,4 @@ while running:
         
 
 pygame.quit()
-if USE_GPU and particles.HAS_GPU_ENABLED:
-    particles.api.free_simulation_arrays()
+particles.api.free_simulation_arrays()

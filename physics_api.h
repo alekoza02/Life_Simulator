@@ -17,9 +17,11 @@
 
 EXTERN_C API int  cuda_device_info(char *name, int name_len);
 EXTERN_C API void allocate_simulation_arrays(int N_particles_arg, int N_factions_arg);
-EXTERN_C API void copy_initial_arrays(float* numpy_positions, float* numpy_speeds);
+EXTERN_C API void initalize_simulation_params(float* numpy_positions, float* numpy_speeds, int* numpy_factions, float max_rad_arg, float min_rad_arg, float fundamental_repulsion_force_arg, float* force_matrix_arg);
+EXTERN_C API void set_force_matrix(float* force_matrix_arg);
 EXTERN_C API float* get_positions_array(void);
 EXTERN_C API void free_simulation_arrays(void);
 EXTERN_C API void simulation_step(int dt_ms);
+EXTERN_C API void compute_accelerations(void);
 
 #endif
