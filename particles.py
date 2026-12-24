@@ -13,7 +13,6 @@ class Particles:
         self.FLAG_render_info_update = True
         self.render_info = []
 
-        self.generate_force_matrix(n_factions)
         self.MIN_RAD = 0.05 # 5%
         self.MAX_RAD = 0.10 # 10%
         self.FUNDAMENTAL_REPULSION_FORCE = -0.01
@@ -29,14 +28,14 @@ class Particles:
                 sys.exit()
 
             
-    def generate_force_matrix(self, n_factions):
-        self.FORCE_MATRIX = np.random.rand(n_factions * n_factions)
-        self.FORCE_MATRIX *= 2
-        self.FORCE_MATRIX -= 1
-        self.FORCE_MATRIX /= 100
-        self.FORCE_MATRIX = self.FORCE_MATRIX.reshape(n_factions, n_factions)
-        self.FORCE_MATRIX = self.FORCE_MATRIX.astype(np.float32)
-        return self.FORCE_MATRIX
+    def generate_new_force_matrix(self, n_factions):
+        matrix = np.random.rand(n_factions * n_factions)
+        matrix *= 2
+        matrix -= 1
+        matrix /= 100
+        matrix = matrix.reshape(n_factions, n_factions)
+        matrix = matrix.astype(np.float32)
+        return matrix
 
     def set_n_particles(self, n):
         self.n_particles = n
@@ -73,11 +72,12 @@ class Particles:
             w, h = self.get_scene_info()
 
             M = 6
-            
+            h = (M - 1) * h / M
+
             pixel_positions = deepcopy(self.get_positions(self.n_particles))
-            pixel_positions[:, 0] *= w
-            pixel_positions[:, 0] += 0
-            pixel_positions[:, 1] *= (M - 1) * h / M
+            pixel_positions[:, 0] *= h if w > h else w
+            pixel_positions[:, 0] += (w - h) / 2
+            pixel_positions[:, 1] *= h if w > h else w
             pixel_positions[:, 1] += 0
             pixel_positions = pixel_positions.astype(np.int32)
             
